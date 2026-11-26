@@ -1,0 +1,15 @@
+# Core AI & Agent Dependencies
+google-genai>=3.6.0
+pydantic>=2.10.0
+python-dotenv>=1.0.0
+
+# Audio & Numerical Processing
+numpy>=2.0.0
+scipy>=1.15.0
+
+# Visualization & Data
+matplotlib>=3.10.0
+pandas>=2.2.0
+
+# UI
+streamlit>=1.40.0

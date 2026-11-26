@@ -1,0 +1,29 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment variables
+.env
+.env.local
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Streamlit config / cache
+.streamlit/*
+!.streamlit/config.toml
+
+# Uploaded / generated runtime audio & outputs
+outputs/*.ics
+outputs/*.json
+outputs/*.md
+outputs/*.csv
+sample_meetings/*.wav
+uploads/
+
+# OS specific files
+.DS_Store
+Thumbs.db
