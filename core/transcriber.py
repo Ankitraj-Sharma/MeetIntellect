@@ -7,10 +7,36 @@ from core.config import DEFAULT_MODEL
 
 logger = logging.getLogger(__name__)
 
+def detect_mime_type(file_path: str) -> str:
+    """Detects MIME type from file header bytes."""
+    try:
+        with open(file_path, "rb") as f:
+            header = f.read(16)
+        if header.startswith(b"RIFF"):
+            return "audio/wav"
+        elif header.startswith(b"\x1a\x45\xdf\xa3"):
+            return "audio/webm"
+        elif header.startswith(b"OggS"):
+            return "audio/ogg"
+        elif header.startswith(b"ID3") or header.startswith(b"\xff\xfb") or header.startswith(b"\xff\xf3"):
+            return "audio/mp3"
+    except Exception:
+        pass
+
+    if file_path.endswith(".mp3"):
+        return "audio/mp3"
+    elif file_path.endswith(".m4a"):
+        return "audio/m4a"
+    elif file_path.endswith(".webm"):
+        return "audio/webm"
+    elif file_path.endswith(".ogg"):
+        return "audio/ogg"
+    return "audio/wav"
+
 class AudioTranscriber:
     """
     Multimodal speech-to-text and multi-speaker diarization engine.
-    Supports Google Gemini Audio API or intelligent offline fallback templates.
+    Supports Google Gemini Audio API or intelligent offline fallback templates for presets.
     """
 
     def __init__(self, api_key: Optional[str] = None, model: str = DEFAULT_MODEL):
@@ -20,43 +46,51 @@ class AudioTranscriber:
     def transcribe(
         self,
         audio_path: str,
+        is_custom_audio: bool = False,
         meeting_type: str = "general"
     ) -> List[TranscriptTurn]:
         """
         Transcribes the audio into timestamped conversational turns with speaker labels.
         """
-        if self.api_key and os.path.exists(audio_path):
+        if not os.path.exists(audio_path):
+            raise FileNotFoundError(f"Audio file not found: {audio_path}")
+
+        # Check if user uploaded/recorded custom audio without an API key
+        if is_custom_audio and not self.api_key:
+            raise ValueError(
+                "Custom audio & live microphone transcription requires a Gemini API Key to process your real voice. "
+                "Please enter your Gemini API key in the left sidebar (or Streamlit Secrets). "
+                "For zero-key demonstration, please select 'Pre-Loaded Meeting Fixtures' from the sidebar."
+            )
+
+        if self.api_key:
             try:
                 from google import genai
                 from google.genai import types
 
                 client = genai.Client(api_key=self.api_key)
 
-                # Read audio file bytes
                 with open(audio_path, "rb") as f:
                     audio_bytes = f.read()
 
-                # Infer mime type
-                mime = "audio/wav"
-                if audio_path.endswith(".mp3"):
-                    mime = "audio/mp3"
-                elif audio_path.endswith(".m4a"):
-                    mime = "audio/m4a"
+                mime = detect_mime_type(audio_path)
+                logger.info(f"Transcribing audio with Gemini (format: {mime}, size: {len(audio_bytes)} bytes)")
 
                 prompt = """You are an expert Speech-to-Text and Speaker Diarization AI.
-Transcribe this meeting audio verbatim, separating speakers by name or 'Speaker 1', 'Speaker 2', etc.
-Include precise start and end timestamps in 'MM:SS' format.
+Listen carefully to this meeting audio and transcribe what was ACTUALLY said verbatim.
+Separate speakers by name or 'Speaker 1', 'Speaker 2', etc.
+Include start and end timestamps in 'MM:SS' format.
 
 Return ONLY a valid JSON array of objects:
 [
   {
-    "speaker": "Name or Speaker 1",
+    "speaker": "Speaker 1 or Name",
     "start_time": "00:00",
-    "end_time": "00:25",
-    "text": "Exact transcribed speech..."
+    "end_time": "00:15",
+    "text": "Exact words spoken..."
   }
 ]
-Do not wrap in markdown quotes. Return strictly raw JSON."""
+Do not add markdown backticks. Return strictly raw JSON."""
 
                 response = client.models.generate_content(
                     model=self.model,
@@ -76,18 +110,22 @@ Do not wrap in markdown quotes. Return strictly raw JSON."""
                     TranscriptTurn(
                         speaker=item.get("speaker", "Speaker"),
                         start_time=item.get("start_time", "00:00"),
-                        end_time=item.get("end_time", "00:30"),
+                        end_time=item.get("end_time", "00:15"),
                         text=item.get("text", "")
                     )
                     for item in data
                 ]
                 if turns:
                     return turns
+                else:
+                    raise ValueError("Gemini returned empty transcription data.")
 
             except Exception as e:
-                logger.warning(f"Gemini Audio STT failed ({e}). Using intelligent meeting template.")
+                logger.error(f"Gemini Audio STT failed: {e}")
+                if is_custom_audio:
+                    raise RuntimeError(f"Failed to transcribe custom audio with Gemini: {str(e)}")
 
-        # Fallback multi-speaker dialogue synthesizer
+        # Only use preloaded synthetic script if user explicitly chose a fixture
         return self._get_sample_transcript(meeting_type)
 
     def _get_sample_transcript(self, meeting_type: str) -> List[TranscriptTurn]:

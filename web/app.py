@@ -127,6 +127,7 @@ st.write("")
 # -----------------------------------------------------------------------------
 selected_audio_path = None
 meeting_title = "Executive Strategic Sync"
+is_custom_audio = False
 
 if input_mode == "Pre-Loaded Meeting Fixtures":
     col_sel, col_play = st.columns([2, 3])
@@ -139,7 +140,8 @@ if input_mode == "Pre-Loaded Meeting Fixtures":
             st.audio(selected_audio_path)
 
 elif input_mode == "Upload Audio File (.wav / .mp3 / .m4a)":
-    uploaded_file = st.file_uploader("Upload Meeting Recording", type=["wav", "mp3", "m4a"])
+    is_custom_audio = True
+    uploaded_file = st.file_uploader("Upload Meeting Recording", type=["wav", "mp3", "m4a", "webm", "ogg"])
     if uploaded_file:
         custom_path = str(PROJECT_ROOT / "uploads" / uploaded_file.name)
         with open(custom_path, "wb") as f:
@@ -147,17 +149,25 @@ elif input_mode == "Upload Audio File (.wav / .mp3 / .m4a)":
         selected_audio_path = custom_path
         meeting_title = uploaded_file.name.rsplit(".", 1)[0].replace("_", " ").title()
         st.audio(selected_audio_path)
+    
+    if not api_key_input.strip():
+        st.warning("⚠️ Transcribing your own custom uploaded audio requires a Gemini API Key. Please add your free key in the sidebar.")
 
 elif input_mode == "Live Microphone Record":
+    is_custom_audio = True
     st.caption("Record a voice briefing directly from your microphone:")
     mic_audio = st.audio_input("Record Meeting Snippet")
     if mic_audio:
-        custom_path = str(PROJECT_ROOT / "uploads" / "mic_recording.wav")
+        ext = "webm" if "webm" in getattr(mic_audio, "type", "") else "wav"
+        custom_path = str(PROJECT_ROOT / "uploads" / f"mic_recording.{ext}")
         with open(custom_path, "wb") as f:
             f.write(mic_audio.getvalue())
         selected_audio_path = custom_path
         meeting_title = "Live Recorded Meeting Briefing"
         st.audio(selected_audio_path)
+
+    if not api_key_input.strip():
+        st.warning("⚠️ Transcribing your actual recorded voice requires a Gemini API Key in the sidebar. Without a key, the app cannot process speech-to-text on live microphone audio.")
 
 st.write("")
 col_btn, col_blank = st.columns([1, 3])
@@ -168,27 +178,35 @@ with col_btn:
 # Execution Workflow
 # -----------------------------------------------------------------------------
 if analyze_btn and selected_audio_path:
-    with st.status("Ingesting audio and performing multi-speaker diarization...", expanded=True) as status:
-        st.write("🔍 Inspecting audio waveform and calculating sample metrics...")
-        meta = AudioProcessor.inspect_audio(selected_audio_path)
+    try:
+        with st.status("Ingesting audio and performing multi-speaker diarization...", expanded=True) as status:
+            st.write("🔍 Inspecting audio waveform and calculating sample metrics...")
+            meta = AudioProcessor.inspect_audio(selected_audio_path)
 
-        st.write("🎙️ Performing speech-to-text with conversational turn segmentation...")
-        transcriber = AudioTranscriber(
-            api_key=api_key_input.strip() or None,
-            model=model_choice
-        )
-        turns = transcriber.transcribe(selected_audio_path)
+            st.write("🎙️ Performing speech-to-text with conversational turn segmentation...")
+            transcriber = AudioTranscriber(
+                api_key=api_key_input.strip() or None,
+                model=model_choice
+            )
+            turns = transcriber.transcribe(
+                selected_audio_path,
+                is_custom_audio=is_custom_audio
+            )
 
-        st.write("🧠 Extracting executive consensus, decision logs, and priority action items...")
-        extractor = MeetingExtractor(
-            api_key=api_key_input.strip() or None,
-            model=model_choice
-        )
-        dossier = extractor.analyze(turns, meeting_title=meeting_title, duration_str=meta["duration_str"])
-        dossier.raw_audio_path = selected_audio_path
+            st.write("🧠 Extracting executive consensus, decision logs, and priority action items...")
+            extractor = MeetingExtractor(
+                api_key=api_key_input.strip() or None,
+                model=model_choice
+            )
+            dossier = extractor.analyze(turns, meeting_title=meeting_title, duration_str=meta["duration_str"])
+            dossier.raw_audio_path = selected_audio_path
 
-        status.update(label="✅ Meeting Intelligence Dossier Compiled Successfully!", state="complete", expanded=False)
-        st.session_state["meeting_dossier"] = dossier
+            status.update(label="✅ Meeting Intelligence Dossier Compiled Successfully!", state="complete", expanded=False)
+            st.session_state["meeting_dossier"] = dossier
+
+    except Exception as e:
+        st.error(f"❌ Transcription / Analysis Error: {str(e)}")
+        st.info("💡 Tip: Get a free Gemini API Key at https://aistudio.google.com/ and paste it in the left sidebar to transcribe your real voice.")
 
 # -----------------------------------------------------------------------------
 # Presentation Hub
