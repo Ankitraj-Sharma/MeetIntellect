@@ -46,12 +46,18 @@ class AudioTranscriber:
     def transcribe(
         self,
         audio_path: str,
+        *args,
         is_custom_audio: bool = False,
-        meeting_type: str = "general"
+        meeting_type: str = "general",
+        **kwargs
     ) -> List[TranscriptTurn]:
         """
         Transcribes the audio into timestamped conversational turns with speaker labels.
+        Accepts flexible *args and **kwargs for backward compatibility.
         """
+        # Also check kwargs for is_custom_audio
+        if "is_custom_audio" in kwargs:
+            is_custom_audio = kwargs["is_custom_audio"]
         if not os.path.exists(audio_path):
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
 

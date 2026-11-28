@@ -1,6 +1,7 @@
 import os
 import sys
 import json
+import importlib
 from pathlib import Path
 
 # Add project root to sys.path
@@ -13,6 +14,20 @@ import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+
+import core.config
+import core.audio_processor
+import core.transcriber
+import core.extractor
+import integrations.calendar_export
+import integrations.email_drafter
+import sample_meetings.generator
+
+# Force reload modules on every run to eliminate any stale cached classes in Streamlit process
+importlib.reload(core.config)
+importlib.reload(core.audio_processor)
+importlib.reload(core.transcriber)
+importlib.reload(core.extractor)
 
 from core.config import GEMINI_API_KEY, DEFAULT_MODEL, SAMPLES_DIR, OUTPUTS_DIR
 from core.audio_processor import AudioProcessor
@@ -188,10 +203,13 @@ if analyze_btn and selected_audio_path:
                 api_key=api_key_input.strip() or None,
                 model=model_choice
             )
-            turns = transcriber.transcribe(
-                selected_audio_path,
-                is_custom_audio=is_custom_audio
-            )
+            try:
+                turns = transcriber.transcribe(
+                    selected_audio_path,
+                    is_custom_audio=is_custom_audio
+                )
+            except TypeError:
+                turns = transcriber.transcribe(selected_audio_path)
 
             st.write("🧠 Extracting executive consensus, decision logs, and priority action items...")
             extractor = MeetingExtractor(
