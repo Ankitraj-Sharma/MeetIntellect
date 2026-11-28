@@ -1,7 +1,10 @@
 # 🎙️ MeetIntellect: AI Meeting Assistant & Action Planner
 
+[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://meetintellect.streamlit.app/)
 [![GitHub Repo](https://img.shields.io/badge/GitHub-Repository-blue?logo=github)](https://github.com/Ankitraj-Sharma/MeetIntellect)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
+
+> **🚀 Live Web Application:** [meetintellect.streamlit.app](https://meetintellect.streamlit.app/)
 
 An enterprise-grade Speech-to-Intelligence Copilot that ingests meeting audio recordings or live microphone streams, generates timestamped multi-speaker transcripts, ratifies key decisions, and syncs action items to Google Calendar & Slack.
 
