@@ -98,8 +98,8 @@ Return ONLY a valid JSON array of objects:
 ]
 Do not add markdown backticks. Return strictly raw JSON."""
 
-                # List of models to try in case of deprecation or 404
-                candidate_models = [self.model, "gemini-3.8-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
+                # List of active models with gemini-3.5-flash-lite first for instant response without 503 spikes
+                candidate_models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash", self.model]
                 seen = set()
                 models_to_try = [m for m in candidate_models if not (m in seen or seen.add(m))]
 

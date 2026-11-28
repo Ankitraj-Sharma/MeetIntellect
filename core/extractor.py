@@ -79,7 +79,7 @@ You must return a valid, strictly formatted JSON object with this exact schema:
 }}
 Return ONLY raw JSON."""
 
-                candidate_models = [self.model, "gemini-3.8-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
+                candidate_models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash", self.model]
                 seen = set()
                 models_to_try = [m for m in candidate_models if not (m in seen or seen.add(m))]
 
