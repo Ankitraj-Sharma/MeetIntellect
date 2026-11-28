@@ -98,13 +98,31 @@ Return ONLY a valid JSON array of objects:
 ]
 Do not add markdown backticks. Return strictly raw JSON."""
 
-                response = client.models.generate_content(
-                    model=self.model,
-                    contents=[
-                        types.Part.from_bytes(data=audio_bytes, mime_type=mime),
-                        prompt
-                    ]
-                )
+                # List of models to try in case of deprecation or 404
+                candidate_models = [self.model, "gemini-3.8-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
+                seen = set()
+                models_to_try = [m for m in candidate_models if not (m in seen or seen.add(m))]
+
+                response = None
+                last_err = None
+                for target_model in models_to_try:
+                    try:
+                        logger.info(f"Attempting audio transcription with model: {target_model}")
+                        response = client.models.generate_content(
+                            model=target_model,
+                            contents=[
+                                types.Part.from_bytes(data=audio_bytes, mime_type=mime),
+                                prompt
+                            ]
+                        )
+                        if response and response.text:
+                            break
+                    except Exception as call_err:
+                        last_err = call_err
+                        logger.warning(f"Model {target_model} failed ({call_err}). Trying fallback model...")
+
+                if not response or not response.text:
+                    raise last_err or ValueError("All Gemini model candidates failed to transcribe audio.")
 
                 raw_json = response.text.strip()
                 if raw_json.startswith("```"):

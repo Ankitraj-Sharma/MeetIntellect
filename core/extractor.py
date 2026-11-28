@@ -79,10 +79,25 @@ You must return a valid, strictly formatted JSON object with this exact schema:
 }}
 Return ONLY raw JSON."""
 
-                response = client.models.generate_content(
-                    model=self.model,
-                    contents=prompt
-                )
+                candidate_models = [self.model, "gemini-3.8-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
+                seen = set()
+                models_to_try = [m for m in candidate_models if not (m in seen or seen.add(m))]
+
+                response = None
+                for target_model in models_to_try:
+                    try:
+                        response = client.models.generate_content(
+                            model=target_model,
+                            contents=prompt
+                        )
+                        if response and response.text:
+                            break
+                    except Exception as model_err:
+                        logger.warning(f"Extractor model {target_model} failed: {model_err}")
+
+                if not response or not response.text:
+                    raise ValueError("All candidate models failed in intelligence extraction.")
+
                 raw_text = response.text.strip()
                 if raw_text.startswith("```"):
                     lines = raw_text.splitlines()
